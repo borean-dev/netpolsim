@@ -1,0 +1,68 @@
+name: NetPolSim Kubernetes NetworkPolicy Gate
+description: "Simulate Kubernetes NetworkPolicy reachability in CI to catch exposed pods and missing egress."
+author: Borea
+branding:
+  icon: shield
+  color: blue
+inputs:
+  manifests:
+    description: Path to Kubernetes YAML file(s) to audit (supports multi-document YAML).
+    required: false
+    default: k8s.yaml
+  format:
+    description: Output format passed to netpolsim check (annotations, sarif, markdown, json, text, hardened).
+    required: false
+    default: annotations
+  fail-on:
+    description: Minimum severity that fails the gate (critical, high, medium, low, never).
+    required: false
+    default: high
+  sarif-file:
+    description: Optional path to write a SARIF 2.1.0 report.
+    required: false
+    default: ''
+  artifact:
+    description: Artifact name used for annotations and SARIF locations.
+    required: false
+    default: ''
+  output:
+    description: Optional path to write the formatted output instead of stdout.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        INPUT_MANIFESTS: ${{ inputs.manifests }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_ARTIFACT: ${{ inputs.artifact }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
+        cd -- "$GITHUB_ACTION_PATH"
+        if [ -f dist/netpolsim-cli.mjs ]; then
+          RUNNER=(node ./dist/netpolsim-cli.mjs)
+        elif command -v bun >/dev/null 2>&1; then
+          RUNNER=(bun ./src/cli.ts)
+        else
+          RUNNER=(node --experimental-strip-types ./src/cli.ts)
+        fi
+        MANIFEST="${INPUT_MANIFESTS:-k8s.yaml}"
+        [[ "$MANIFEST" = /* ]] || MANIFEST="$WORKSPACE/$MANIFEST"
+        ARGS=(check "--format=${INPUT_FORMAT:-annotations}" "--fail-on=${INPUT_FAIL_ON:-high}")
+        if [ -n "${INPUT_SARIF_FILE:-}" ]; then
+          [[ "$INPUT_SARIF_FILE" = /* ]] || INPUT_SARIF_FILE="$WORKSPACE/$INPUT_SARIF_FILE"
+          ARGS+=("--sarif-file=$INPUT_SARIF_FILE")
+        fi
+        if [ -n "${INPUT_ARTIFACT:-}" ]; then
+          ARGS+=("--artifact=$INPUT_ARTIFACT")
+        fi
+        if [ -n "${INPUT_OUTPUT:-}" ]; then
+          [[ "$INPUT_OUTPUT" = /* ]] || INPUT_OUTPUT="$WORKSPACE/$INPUT_OUTPUT"
+          ARGS+=("--output=$INPUT_OUTPUT")
+        fi
+        "${RUNNER[@]}" "${ARGS[@]}" -- "$MANIFEST"

@@ -1,0 +1,18 @@
+{
+  "name": "netpolsim",
+  "version": "1.0.0",
+  "description": "Simulate Kubernetes NetworkPolicy reachability in CI to catch exposed pods and missing egress.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://netpolsim.borean.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/borean-dev/netpolsim.git"
+  },
+  "bin": {
+    "netpolsim": "src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}
